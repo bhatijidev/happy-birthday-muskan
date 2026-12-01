@@ -159,6 +159,29 @@
       .gate-hint { color: var(--ink-soft); font-size: 0.95rem; letter-spacing: 0.06em; animation: pulseHint 2.2s ease-in-out infinite; }
       @keyframes pulseHint { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 
+      /* ---------- Time lock (unlocks 2 Dec 2026, 12:00 AM IST) ---------- */
+      body.is-locked { overflow: hidden; }
+      body.is-locked main, body.is-locked #musicBtn, body.is-locked .music-tip, body.is-locked #gate { visibility: hidden; }
+      #lockScreen {
+        position: fixed; inset: 0; z-index: 300;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 22px; padding: 28px 22px; text-align: center; overflow-y: auto;
+        background:
+          radial-gradient(800px 500px at 50% 0%, var(--glow), transparent 60%),
+          linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+        transition: opacity 0.9s ease, visibility 0.9s;
+      }
+      #lockScreen.unlocked { opacity: 0; visibility: hidden; pointer-events: none; }
+      .lock-title {
+        font-family: "Cormorant Garamond", serif; font-weight: 600;
+        font-size: clamp(2.2rem, 8vw, 3.4rem); margin: 0; line-height: 1.12;
+      }
+      .lock-sub { color: var(--ink-soft); max-width: 480px; margin: 0 auto; font-size: 1.05rem; line-height: 1.65; font-weight: 300; }
+      .lock-icon { font-size: 2.6rem; line-height: 1; }
+      .lock-countdown { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+      .lock-date { color: var(--gold); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; font-size: 0.82rem; margin: 0; }
+      .lock-hint { color: var(--ink-soft); font-size: 0.92rem; letter-spacing: 0.04em; margin: 0; animation: pulseHint 2.2s ease-in-out infinite; }
+
 
       /* ---------- Shared ---------- */
       section { padding: clamp(38px, 6.5vh, 68px) 20px; scroll-margin-top: 84px; }
@@ -476,11 +499,29 @@
     </style>
     <noscript><style>#gate { display: none; } .rv { opacity: 1; transform: none; }</style></noscript>
   </head>
-  <body>
+  <body class="is-locked">
     <canvas id="scene3d" aria-hidden="true"></canvas>
     <canvas id="confetti2d" aria-hidden="true"></canvas>
     <div id="errBox" role="alert"></div>
 
+
+    <!-- Time lock: sirf ye screen dikhegi 2 Dec 2026, 12:00 AM IST se pehle -->
+    <div id="lockScreen" role="dialog" aria-modal="true" aria-label="Birthday surprise abhi locked hai">
+      <div>
+        <p class="gate-kicker">Thoda Sa Intezaar</p>
+        <h2 class="lock-title">Not Yet, Muskan…</h2>
+      </div>
+      <div class="lock-icon" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gold);"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor" stroke="none"/></svg></div>
+      <p class="lock-sub">Tumhara birthday surprise abhi locked hai. Ye time par hi khulega — pehle nahi. Countdown khatam hote hi ye apne aap khul jayega, koi button ya code nahi chahiye.</p>
+      <div class="lock-countdown" id="lockCountdown" aria-label="Unlock hone tak ka countdown">
+        <div class="cd-cell"><div class="cd-num" id="lockDays">00</div><div class="cd-lab">Days</div></div>
+        <div class="cd-cell"><div class="cd-num" id="lockHours">00</div><div class="cd-lab">Hours</div></div>
+        <div class="cd-cell"><div class="cd-num" id="lockMinutes">00</div><div class="cd-lab">Minutes</div></div>
+        <div class="cd-cell"><div class="cd-num" id="lockSeconds">00</div><div class="cd-lab">Seconds</div></div>
+      </div>
+      <p class="lock-date">2 December 2026 &bull; 12:00 AM IST</p>
+      <p class="lock-hint">Time pura hone ka intezaar karo — surprise apne aap khul jayega</p>
+    </div>
 
     <!-- Invitation gate -->
     <div id="gate" role="dialog" aria-label="Muskan ke liye ek birthday invitation">
@@ -832,9 +873,47 @@
         setTimeout(function () { burst(innerWidth * 0.82, innerHeight * 0.4, n * 0.7, 11); }, 260);
       }
 
+      /* ---------- Time lock ---------- */
+      /* Fixed IST instant: 2 Dec 2026, 00:00 IST = 1 Dec 2026, 18:30 UTC.
+         Built with Date.UTC so a phone timezone change makes no difference;
+         only the device clock needs to be correct. */
+      var UNLOCK_AT = Date.UTC(2026, 11, 1, 18, 30, 0);
+      var lockScreen = $("#lockScreen");
+      var lockTimer = null;
+      function isLockedNow() { return Date.now() < UNLOCK_AT; }
+      function pad2(n) { return (n < 10 ? "0" : "") + n; }
+      function unlockSite() {
+        if (lockTimer) { clearInterval(lockTimer); lockTimer = null; }
+        document.body.classList.remove("is-locked");
+        if (lockScreen) {
+          lockScreen.classList.add("unlocked");
+          lockScreen.setAttribute("aria-hidden", "true");
+          setTimeout(function () { if (lockScreen && lockScreen.parentNode) lockScreen.parentNode.removeChild(lockScreen); }, 1000);
+        }
+      }
+      function tickLock() {
+        var diff = UNLOCK_AT - Date.now();
+        if (diff <= 0) { unlockSite(); return; }
+        var s = Math.floor(diff / 1000);
+        var dEl = $("#lockDays"), hEl = $("#lockHours"), mEl = $("#lockMinutes"), sEl = $("#lockSeconds");
+        if (dEl) dEl.textContent = pad2(Math.floor(s / 86400));
+        if (hEl) hEl.textContent = pad2(Math.floor(s % 86400 / 3600));
+        if (mEl) mEl.textContent = pad2(Math.floor(s % 3600 / 60));
+        if (sEl) sEl.textContent = pad2(s % 60);
+      }
+      if (isLockedNow()) {
+        document.body.classList.add("is-locked");
+        tickLock();
+        lockTimer = setInterval(tickLock, 1000);
+      } else {
+        unlockSite();
+      }
+      window.__isLockedNow = isLockedNow;
+
       /* ---------- Gate ---------- */
       var gate = $("#gate"), opened = false;
       $("#openBtn").addEventListener("click", function () {
+        if (isLockedNow()) return;
         if (opened) return; opened = true;
         window.scrollTo(0, 0);
         gate.classList.add("opening");
@@ -1110,6 +1189,7 @@
         setMusicUI();
       }
       function startMusic() {
+        if (typeof window.__isLockedNow === "function" && window.__isLockedNow()) return;
         if (musicOn) return;
         try { ensureAudio(); } catch (e) { return; }
         if (!actx) return;
@@ -1288,7 +1368,8 @@
       var tapV = new THREE.Vector2();
       window.addEventListener("pointerdown", function (e) {
         var el = e.target;
-        if (el && el.closest && el.closest("button, a, input, #gate, #lightbox")) return;
+        if (el && el.closest && el.closest("button, a, input, #gate, #lightbox, #lockScreen")) return;
+        if (typeof window.__isLockedNow === "function" && window.__isLockedNow()) return;
         tapV.x = (e.clientX / window.innerWidth) * 2 - 1;
         tapV.y = -(e.clientY / window.innerHeight) * 2 + 1;
         raycaster.setFromCamera(tapV, camera);
