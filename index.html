@@ -177,7 +177,20 @@
         font-size: clamp(2.2rem, 8vw, 3.4rem); margin: 0; line-height: 1.12;
       }
       .lock-sub { color: var(--ink-soft); max-width: 480px; margin: 0 auto; font-size: 1.05rem; line-height: 1.65; font-weight: 300; }
-      .lock-icon { font-size: 2.6rem; line-height: 1; }
+      .lock-icon { line-height: 0; }
+      .lock-heart {
+        width: clamp(84px, 22vw, 108px); height: auto; display: block;
+        transform-origin: 50% 55%;
+        animation: heartbeat 1.6s ease-in-out infinite;
+        filter: drop-shadow(0 0 18px rgba(224, 30, 75, 0.55)) drop-shadow(0 10px 22px rgba(180, 35, 79, 0.35));
+      }
+      @keyframes heartbeat {
+        0%, 100% { transform: scale(1); }
+        14% { transform: scale(1.13); }
+        28% { transform: scale(1); }
+        42% { transform: scale(1.18); }
+        62% { transform: scale(1); }
+      }
       .lock-countdown { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
       .lock-date { color: var(--gold); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; font-size: 0.82rem; margin: 0; }
       .lock-hint { color: var(--ink-soft); font-size: 0.92rem; letter-spacing: 0.04em; margin: 0; animation: pulseHint 2.2s ease-in-out infinite; }
@@ -494,7 +507,7 @@
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
         .rv { opacity: 1 !important; transform: none !important; transition: none; }
-        .flame, .scroll-hint .chev, .gate-hint, #musicBtn .eq span, body.opened .hero .rv, .anim-in.play, .orn { animation: none !important; }
+        .flame, .scroll-hint .chev, .gate-hint, #musicBtn .eq span, body.opened .hero .rv, .anim-in.play, .orn, .lock-heart { animation: none !important; }
       }
     </style>
     <noscript><style>#gate { display: none; } .rv { opacity: 1; transform: none; }</style></noscript>
@@ -511,7 +524,7 @@
         <p class="gate-kicker">Thoda Sa Intezaar</p>
         <h2 class="lock-title">Not Yet, Muskan…</h2>
       </div>
-      <div class="lock-icon" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gold);"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor" stroke="none"/></svg></div>
+      <div class="lock-icon" aria-hidden="true"><svg class="lock-heart" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="heartGrad" cx="38%" cy="30%" r="85%"><stop offset="0%" stop-color="#ff8fae"/><stop offset="45%" stop-color="#f43f6e"/><stop offset="100%" stop-color="#c21847"/></radialGradient></defs><path fill="url(#heartGrad)" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/><ellipse cx="8.2" cy="7.6" rx="2.1" ry="1.4" fill="#ffffff" opacity="0.45" transform="rotate(-24 8.2 7.6)"/></svg></div>
       <p class="lock-sub">Tumhara birthday surprise abhi locked hai. Ye time par hi khulega — pehle nahi. Countdown khatam hote hi ye apne aap khul jayega, koi button ya code nahi chahiye.</p>
       <div class="lock-countdown" id="lockCountdown" aria-label="Unlock hone tak ka countdown">
         <div class="cd-cell"><div class="cd-num" id="lockDays">00</div><div class="cd-lab">Days</div></div>
