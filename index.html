@@ -939,6 +939,99 @@
           src.connect(f); f.connect(g); g.connect(actx.destination); src.start();
         } catch (e) {}
       }
+
+      /* ---------- Patakha / balloon-pop sounds (synthesized, no files) ----------
+         Everything is white-noise bursts + a low thump through a compressor,
+         scheduled on the shared AudioContext. Browsers only unlock audio on a
+         user gesture, so every entry point is called from a tap/click handler
+         (or the first-gesture music starter has already resumed the context). */
+      var noiseBuf = null, sfxBus = null;
+      function getNoiseBuf() {
+        if (!noiseBuf) {
+          noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+          var d = noiseBuf.getChannelData(0);
+          for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        return noiseBuf;
+      }
+      function getSfxBus() {
+        if (!sfxBus) {
+          var comp = actx.createDynamicsCompressor();
+          comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 8;
+          comp.attack.value = 0.002; comp.release.value = 0.18;
+          var g = actx.createGain(); g.gain.value = 0.95;
+          g.connect(comp); comp.connect(master || actx.destination);
+          sfxBus = g;
+        }
+        return sfxBus;
+      }
+      function burstNoise(t, dur, vol, freq, q, type) {
+        var src = actx.createBufferSource(); src.buffer = getNoiseBuf(); src.loop = true;
+        src.playbackRate.value = 0.85 + Math.random() * 0.3;
+        var f = actx.createBiquadFilter(); f.type = type || "bandpass";
+        f.frequency.value = freq; f.Q.value = q || 0.8;
+        var g = actx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0011), t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(f); f.connect(g); g.connect(getSfxBus());
+        src.start(t, Math.random() * 0.4); src.stop(t + dur + 0.05);
+      }
+      function thumpAt(t, vol, f0) {
+        var o = actx.createOscillator(); o.type = "sine";
+        o.frequency.setValueAtTime(f0, t);
+        o.frequency.exponentialRampToValueAtTime(62, t + 0.11);
+        var g = actx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0011), t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        o.connect(g); g.connect(getSfxBus());
+        o.start(t); o.stop(t + 0.16);
+      }
+      /* One pop: sharp crack + body + low thump. Balloon pops are smaller
+         and higher; cracker bangs are bigger and deeper. */
+      function popAt(t, vol, big) {
+        burstNoise(t, big ? 0.05 : 0.03, vol, big ? 2400 : 2900, 0.7, "bandpass");
+        burstNoise(t, big ? 0.13 : 0.08, vol * 0.85, big ? 820 : 1050, 0.6, "lowpass");
+        thumpAt(t, vol * (big ? 0.7 : 0.4), big ? 240 : 320);
+      }
+      function crackleAt(t, vol) {
+        burstNoise(t, 0.025 + Math.random() * 0.03, vol, 1500 + Math.random() * 2300, 0.9, "bandpass");
+      }
+      function playBalloonPop() {
+        try {
+          ensureAudio(); if (!actx) return;
+          popAt(actx.currentTime + 0.01, 0.85, false);
+        } catch (e) {}
+      }
+      function playFirecrackers() {
+        try {
+          ensureAudio(); if (!actx) return;
+          var t0 = actx.currentTime + 0.03;
+          /* Opening bang, then a Diwali ladi: ~3 seconds of rapid crackles
+             that thicken in the middle, with a bigger bang every few pops,
+             and one last big bang with trailing crackles at the end. */
+          popAt(t0, 1.0, true);
+          popAt(t0 + 0.08, 0.7, true);
+          var t = t0 + 0.18, end = t0 + 2.9, idx = 0;
+          while (t < end) {
+            var progress = (t - t0) / (end - t0);
+            var density = progress < 0.25 ? 0.55 : (progress < 0.75 ? 1 : 0.6);
+            if (idx % 9 === 4) popAt(t, 0.95, true);
+            else crackleAt(t, (0.22 + Math.random() * 0.55) * (0.7 + density * 0.5));
+            t += (0.025 + Math.random() * 0.075) / density;
+            idx++;
+          }
+          popAt(end + 0.05, 1.1, true);
+          crackleAt(end + 0.2, 0.5);
+          crackleAt(end + 0.3, 0.34);
+          crackleAt(end + 0.44, 0.2);
+        } catch (e) {}
+      }
+      window.__playBalloonPop = playBalloonPop;
+      window.__playFirecrackers = playFirecrackers;
+      window.__confettiBurstAt = function (x, y) { burst(x, y, 24, 8); };
+
       function blowCandle(c) {
         if (c.classList.contains("out")) return;
         c.classList.add("out"); blown++; puff();
@@ -1110,6 +1203,12 @@
       /* ---------- Finale ---------- */
       $("#celebrateBtn").addEventListener("click", function () {
         celebrate(true);
+        /* Patakha sound starts inside this very tap, so the browser's
+           audio-unlock rule is satisfied. Extra confetti waves land while
+           the crackle string is still going. */
+        playFirecrackers();
+        setTimeout(function () { celebrate(false); }, 1000);
+        setTimeout(function () { celebrate(false); }, 2100);
         if (typeof window.__releaseBalloons === "function") window.__releaseBalloons();
       });
 
@@ -1180,6 +1279,30 @@
       window.__releaseBalloons = function () {
         balloons.forEach(function (b) { b.userData.boost = 3.2 + Math.random() * 2.4; });
       };
+
+      /* ----- Balloon tap: pop sound + confetti, balloon respawns below -----
+         The canvas sits behind the page (pointer-events: none), so taps land
+         on the page itself. A tap that is not on any interactive element is
+         raycast against the balloons; a hit pops the balloon she tapped. */
+      var raycaster = new THREE.Raycaster();
+      var tapV = new THREE.Vector2();
+      window.addEventListener("pointerdown", function (e) {
+        var el = e.target;
+        if (el && el.closest && el.closest("button, a, input, #gate, #lightbox")) return;
+        tapV.x = (e.clientX / window.innerWidth) * 2 - 1;
+        tapV.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(tapV, camera);
+        var hits = raycaster.intersectObjects(balloons, true);
+        if (!hits.length) return;
+        var obj = hits[0].object;
+        while (obj.parent && balloons.indexOf(obj) === -1) obj = obj.parent;
+        if (balloons.indexOf(obj) === -1) return;
+        if (typeof window.__playBalloonPop === "function") window.__playBalloonPop();
+        if (typeof window.__confettiBurstAt === "function") window.__confettiBurstAt(e.clientX, e.clientY);
+        obj.position.y = -9;
+        obj.userData.baseX = -8.5 + Math.random() * 17;
+        obj.userData.boost = 0;
+      }, { passive: true });
 
       /* ----- Hearts ----- */
       var hearts = [];
